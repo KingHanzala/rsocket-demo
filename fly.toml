@@ -1,0 +1,35 @@
+# Fly.io deployment config.
+#
+# First time:
+#   1) Install flyctl:  https://fly.io/docs/hands-on/install-flyctl/
+#   2) flyctl auth login
+#   3) Change `app` below to something globally unique on Fly (e.g. your-handle-rsocket-demo)
+#   4) flyctl launch --copy-config --no-deploy   # registers the app
+#   5) flyctl deploy                              # builds the Dockerfile and ships it
+#
+# Free tier is enough for a single demo machine. Region 'sin' (Singapore) is the
+# closest Fly region to India; change to 'iad' / 'ams' / 'fra' / 'syd' etc. if
+# you're elsewhere.
+
+app = 'hanzala-rsocket-demo'
+primary_region = 'sin'
+
+[build]
+  # uses the Dockerfile at the project root
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Spin the machine down when nobody is using it. WebSocket connections keep
+  # it warm; once everyone disconnects, Fly will auto-stop within a few
+  # minutes. The next visitor wakes it back up (~3s cold start).
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+
+# 512 MB is the sweet spot for a small Spring Boot app. 256 MB works but you
+# get more GC churn. Bump higher if you load-test it.
+[[vm]]
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 512

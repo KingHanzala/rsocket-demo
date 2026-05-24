@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RSocket Frame Inspector</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">⇆</span>
+      <h1>RSocket Frame Inspector</h1>
+      <span class="subtitle">live wire-level view of every frame</span>
+    </div>
+    <div class="conn-status" id="conn-status">
+      <span class="dot"></span>
+      <span id="conn-text">connecting…</span>
+    </div>
+  </header>
+
+  <main>
+    <aside class="controls">
+      <section>
+        <h2>Interaction Model</h2>
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mode="rr">
+            <span class="mode-num">1</span>
+            <span class="mode-name">Request<br />Response</span>
+          </button>
+          <button class="mode-tab" data-mode="fnf">
+            <span class="mode-num">2</span>
+            <span class="mode-name">Fire &amp;<br />Forget</span>
+          </button>
+          <button class="mode-tab" data-mode="stream">
+            <span class="mode-num">3</span>
+            <span class="mode-name">Request<br />Stream</span>
+          </button>
+          <button class="mode-tab" data-mode="channel">
+            <span class="mode-num">4</span>
+            <span class="mode-name">Request<br />Channel</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="mode-form" data-form="rr">
+        <h2>request-response → Mono</h2>
+        <p class="hint">Sends one message, receives one reply. The HTTP analog.</p>
+        <label>Your name
+          <input type="text" id="rr-name" placeholder="world" value="world" />
+        </label>
+        <button class="primary" id="rr-send">Send</button>
+      </section>
+
+      <section class="mode-form hidden" data-form="fnf">
+        <h2>fire-and-forget → no reply</h2>
+        <p class="hint">Sends one message. Server processes it. Nothing comes back.</p>
+        <label>Message
+          <input type="text" id="fnf-text" placeholder="anything" value="just logging this" />
+        </label>
+        <button class="primary" id="fnf-send">Send</button>
+      </section>
+
+      <section class="mode-form hidden" data-form="stream">
+        <h2>request-stream → Flux</h2>
+        <p class="hint">One request, many replies. Backpressure visible here.</p>
+        <label>Take (how many ticks to consume)
+          <input type="number" id="stream-take" value="10" min="1" max="200" />
+        </label>
+        <label>Prefetch / limitRate
+          <input type="number" id="stream-prefetch" value="4" min="1" max="1024" />
+        </label>
+        <div class="btn-row">
+          <button class="primary" id="stream-start">Start stream</button>
+          <button id="stream-cancel" disabled>Cancel</button>
+        </div>
+      </section>
+
+      <section class="mode-form hidden" data-form="channel">
+        <h2>request-channel → Flux ⇄ Flux</h2>
+        <p class="hint">Bidirectional. Send messages; replies arrive on the same stream.</p>
+        <div class="btn-row">
+          <button class="primary" id="channel-open">Open channel</button>
+          <button id="channel-end" disabled>End channel</button>
+        </div>
+        <label>Message
+          <input type="text" id="channel-text" placeholder="type and press enter" disabled />
+        </label>
+        <button class="primary" id="channel-send" disabled>Send line</button>
+        <div class="channel-state" id="channel-state">channel closed</div>
+      </section>
+
+      <section class="stats">
+        <h2>Live stats</h2>
+        <div class="stat-row"><span>frames sent</span><span id="stat-sent">0</span></div>
+        <div class="stat-row"><span>frames received</span><span id="stat-recv">0</span></div>
+        <div class="stat-row"><span>bytes sent</span><span id="stat-sent-b">0</span></div>
+        <div class="stat-row"><span>bytes received</span><span id="stat-recv-b">0</span></div>
+        <div class="stat-row"><span>open streams</span><span id="stat-open">0</span></div>
+      </section>
+
+      <section class="filters">
+        <h2>View</h2>
+        <label class="checkbox">
+          <input type="checkbox" id="filter-keepalive" checked />
+          <span>Hide KEEPALIVE frames</span>
+        </label>
+        <label class="checkbox">
+          <input type="checkbox" id="filter-autoscroll" checked />
+          <span>Auto-scroll timeline</span>
+        </label>
+        <button id="clear-timeline">Clear timeline</button>
+      </section>
+    </aside>
+
+    <section class="timeline">
+      <div class="lanes-header">
+        <div class="lane-label">CLIENT (browser)</div>
+        <div class="lane-spacer">RSocket / WebSocket</div>
+        <div class="lane-label">SERVER (Spring Boot)</div>
+      </div>
+      <div class="lanes-body">
+        <div class="lane-line lane-client"></div>
+        <div class="lane-line lane-server"></div>
+        <div class="frames" id="frames"></div>
+        <div class="placeholder" id="placeholder">
+          <p>No frames yet. Pick a mode on the left and send something.</p>
+          <p class="dim">Tip: try mode 3 with prefetch=1, take=10 to see backpressure in slow motion.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="legend">
+    <span class="legend-item"><i class="type-chip setup">SETUP</i> handshake</span>
+    <span class="legend-item"><i class="type-chip request_response">REQUEST_*</i> opens a stream</span>
+    <span class="legend-item"><i class="type-chip payload">PAYLOAD</i> carries data</span>
+    <span class="legend-item"><i class="type-chip request_n">REQUEST_N</i> backpressure credit</span>
+    <span class="legend-item"><i class="type-chip cancel">CANCEL</i> stop the stream</span>
+    <span class="legend-item"><i class="type-chip complete">COMPLETE</i> stream ended cleanly</span>
+    <span class="legend-item"><i class="type-chip keepalive">KEEPALIVE</i> connection heartbeat</span>
+  </div>
+
+  <script type="module" src="rsocket.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

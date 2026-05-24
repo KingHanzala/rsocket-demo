@@ -1,0 +1,12 @@
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+*.iws
+logs/
+docs/
+README.md
+*.md
+.gitignore
+.github/

@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  rsocket:
+    server:
+      # Run RSocket over WebSocket, mounted at /rsocket on the same HTTP server
+      transport: websocket
+      mapping-path: /rsocket
+
+# Default profile = server. Logs go to console AND logs/server.log.
+# Setting logging.file.name causes Spring Boot to attach a FileAppender that
+# captures everything the console sees, at the same levels.
+logging:
+  file:
+    name: logs/server.log
+  level:
+    # Logs every RSocket frame sent/received with its type, stream ID, and flags.
+    # Read this alongside the diagrams in docs/ to see SETUP, REQUEST_*,
+    # PAYLOAD, REQUEST_N, and CANCEL frames on the wire.
+    io.rsocket.FrameLogger: DEBUG
+    server: INFO
+
+---
+# Client profile: scripted one-shot demo. Logs go to logs/client.log.
+# We disable the embedded web server because this JVM only makes outbound
+# RSocket calls; without this it would try to bind port 8080 and collide
+# with the server JVM.
+spring:
+  config:
+    activate:
+      on-profile: client
+  main:
+    web-application-type: none
+logging:
+  file:
+    name: logs/client.log
+  level:
+    io.rsocket.FrameLogger: DEBUG
+    client: INFO
+
+---
+# REPL profile: interactive learning client. Logs go to logs/repl.log.
+# Root level is raised to WARN so Spring's startup chatter does not drown
+# the menu prompts; the loggers we actually care about stay verbose.
+spring:
+  config:
+    activate:
+      on-profile: repl
+  main:
+    web-application-type: none
+    # banner-mode: off keeps the Spring banner from drowning the menu.
+    banner-mode: "off"
+logging:
+  file:
+    name: logs/repl.log
+  level:
+    root: WARN
+    io.rsocket.FrameLogger: DEBUG
+    reactor.Flux: INFO
+    reactor.Mono: INFO
+    client: INFO
+    server: INFO

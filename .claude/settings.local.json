@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir \"D:\\\\RSocket\")",
+      "PowerShell(mvn -q -DskipTests compile 2>&1)"
+    ]
+  }
+}
